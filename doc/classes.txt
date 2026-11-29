@@ -97,23 +97,30 @@ USB library
 * CUSBEndpoint: Encapsulates an endpoint of an USB device (supports control, bulk and interrupt EPs).
 * CUSBFloppyDiskDevice: Driver for USB floppy disk devices (CBI transport).
 * CUSBFunction: Encapsulates a function (represented by an interface descriptor) of an USB device.
+* CUSBGamePad8bitdoDevice: Base class for 8BitDo gamepad drivers
+* CUSBGamePad8BitDoProDevice: Driver for 8BitDo Pro 3 Bluetooth Gamepad, 8BitDo Ultimate 2.4G Controller etc.
+* CUSBGamePad8BitDoXInputDevice: Driver for 8BitDo Ultimate C 2.4G, 8BitDo USB Wireless Adapter 2 etc.
 * CUSBGamePadDevice: Base class for USB gamepad drivers
 * CUSBGamePadPS3Device: Driver for PS3 gamepad
 * CUSBGamePadPS4Device: Driver for PS4 gamepad
 * CUSBGamePadStandardDevice: Driver for USB gamepads with USB HID class report interface (3-0-0)
 * CUSBGamePadSwitchProDevice: Driver for Nintendo Switch Pro gamepad
 * CUSBGamePadXbox360Device: Driver for Xbox 360 Wired gamepad
+* CUSBGamePadXbox360PCWirelessDevice: Driver for Xbox 360 PC Wireless Gaming Receiver
 * CUSBGamePadXboxOneDevice: Driver for Xbox One gamepad
 * CUSBHCIDevice: Alias for CDWHCIDevice, CXHCIDevice or CUSBSubSystem, depending on Raspberry Pi model.
 * CUSBHCIRootPort: Base class, which represents an USB HCI root port.
 * CUSBHIDDevice: General USB HID device (e.g. keyboard, mouse, gamepad)
 * CUSBHostController: Base class of USB host controllers.
+* CUSBKeyboard8BitDoDevice: Driver for 8bitDo Retro Keyboard device
+* CUSBKeyboardBoltDevice: Driver for Logi Bolt receiver
 * CUSBKeyboardDevice: Driver for USB keyboards
 * CUSBMIDIDevice: Interface device for USB Audio Class MIDI 1.0 devices
 * CUSBMIDIHostDevice: Host driver for USB Audio Class MIDI 1.0 devices
 * CUSBMouseDevice: Driver for USB mice
 * CUSBPrinterDevice: Simple communications driver for USB printers (back-channel is not used).
 * CUSBRequest: A request to an USB device (URB).
+* CUSBRoboPeakDispDevice: Driver for RoboPeak RP-USBDISP display with touchscreen
 * CUSBSerialDevice: Interface device for USB serial devices.
 * CUSBSerialCDCDevice: Driver for USB CDC serial devices (e.g. micro:bit)
 * CUSBSerialCH341Device: Driver for CH341 based USB serial devices
@@ -140,6 +147,13 @@ USB library
 
 USB gadget library
 
+* CUSBAudioCaptureBuffer: Reference source for an independently clocked audio producer
+* CUSBAudioCaptureEndpoint: Endpoint of an USB audio capture gadget
+* CUSBAudioCaptureSource: Source for a producer of an USB audio capture gadget
+* CUSBAudioGadget: Standalone UAC1 full-speed adaptive playback gadget
+* CUSBAudioGadgetBuffer: Optional software-adaptive sink for a fixed-rate DAC
+* CUSBAudioGadgetEndpoint: Controller adapter usable by standalone or composite audio gadgets
+* CUSBAudioGadgetFunction: One UAC1 full-speed adaptive OUT stream, independent of the USB controller
 * CUSBCDCGadget: USB serial CDC gadget
 * CUSBCDCGadgetEndpoint: Endpoint of the USB serial CDC gadget
 * CDWUSBGadget: DW USB gadget on Raspberry Pi (3)A(+), Zero (2) (W), 4B
