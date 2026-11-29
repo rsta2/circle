@@ -138,7 +138,7 @@ public:
 	boolean AllocateQueueFrames (unsigned nSizeFrames);
 
 	/// \param Format    Format of sound data used for Write()
-	/// \param nChannels 1 or 2 channels
+	/// \param nChannels 1 .. SOUND_MAX_CHANNELS channels
 	/// \note Not used, if GetChunk() is overloaded.
 	void SetWriteFormat (TSoundFormat Format, unsigned nChannels = 2);
 
@@ -181,7 +181,7 @@ public:
 	boolean AllocateReadQueueFrames (unsigned nSizeFrames);
 
 	/// \param Format    Format of sound data returned from Read()
-	/// \param nChannels 1 or 2 channels
+	/// \param nChannels 1 .. SOUND_MAX_CHANNELS channels
 	/// \param bLeftChannel Return left channel (for nChannels = 1)
 	/// \note Not used, if PutChunk() is overloaded.
 	void SetReadFormat (TSoundFormat Format, unsigned nChannels = 2,
