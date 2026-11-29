@@ -375,6 +375,12 @@ int CSoundBaseDevice::Write (const void *pBuffer, size_t nCount)
 				pBuffer8 += m_nWriteSampleSize;
 			}
 
+			if (m_nWriteChannels > nMinChannels)
+			{
+				// skip the channels, which are not available on the hardware
+				pBuffer8 += (m_nWriteChannels - nMinChannels) * m_nWriteSampleSize;
+			}
+
 			if (nNullBytes != 0)
 			{
 				memcpy (pFrame, m_NullFrame, nNullBytes);
