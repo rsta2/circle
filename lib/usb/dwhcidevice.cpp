@@ -970,11 +970,13 @@ void CDWHCIDevice::QueueDelayedTransaction (CDWHCITransferStageData *pStageData)
 		CDWHCIFrameScheduler *pFrameScheduler = pStageData->GetFrameScheduler ();
 		assert (pFrameScheduler != 0);
 		pFrameScheduler->PeriodicDelay (usFrameOffset);
-		usFrameNumber = pFrameScheduler->GetFrameNumber ();
 
 		pStageData->SetState (StageStateStartSplit);
 		pStageData->SetSplitComplete (FALSE);
 		pFrameScheduler->StartSplit ();
+
+		// must be called after StartSplit(), to avoid a Start-Split in micro-frame 6
+		usFrameNumber = pFrameScheduler->GetFrameNumber ();
 	}
 	else
 	{
