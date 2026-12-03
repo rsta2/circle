@@ -528,9 +528,31 @@ void CDMAChannel::InterruptHandler (void)
 	assert (nCS & CS_INT);
 	write32 (ARM_DMACHAN_CS (m_nChannel), nCS);
 
+	u32 nActiveBlock = 0;
+	if (m_nBuffers > 1)
+	{
+		nActiveBlock = read32 (ARM_DMACHAN_CONBLK_AD (m_nChannel));
+	}
+
 	PeripheralExit ();
 
 	m_bStatus = nCS & CS_ERROR ? FALSE : TRUE;
+
+	if (m_nBuffers > 1)
+	{
+		// Completion interrupts can coalesce, if the interrupt is delayed for longer than
+		// one buffer. Determine the completed buffer from the control block, which the DMA
+		// processes now (it has already left the previous one).
+		for (unsigned i = 0; i < m_nBuffers; i++)
+		{
+			if (nActiveBlock == BUS_ADDRESS ((uintptr) m_pControlBlock[i]))
+			{
+				m_nCurrentBuffer = i > 0 ? i-1 : m_nBuffers-1;
+
+				break;
+			}
+		}
+	}
 
 	assert (m_pCompletionRoutine != 0);
 	TDMACompletionRoutine *pCompletionRoutine = m_pCompletionRoutine;
