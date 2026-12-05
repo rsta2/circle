@@ -34,6 +34,7 @@
 // Debug Port v2
 
 #define TURN_CYCLES		1
+#define SWD_WAIT_RETRIES	16
 
 // SWD-DP Requests
 #define WR_DP_ABORT		0x81
@@ -361,73 +362,125 @@ boolean CSWDLoader::ReadMem (u32 nAddress, u32 *pData)
 	       && ReadData (RD_DP_RDBUFF, pData);
 }
 
+void CSWDLoader::ClearOverrun (void)
+{
+	const u32 nAbort = DP_ABORT_ORUNERRCLR;
+
+	WriteBits (WR_DP_ABORT, 7);
+	ReadBits (1 + TURN_CYCLES);
+	(void) ReadBits (3);
+	ReadBits (TURN_CYCLES);
+	WriteBits (nAbort, 32);
+	WriteBits (parity32 (nAbort), 1);
+}
+
 boolean CSWDLoader::WriteData (u8 nRequest, u32 nData)
 {
-	WriteBits (nRequest, 7);
-
 	assert (nRequest & 0x80);
-	ReadBits (1 + TURN_CYCLES);	// park bit (not driven) and turn cycle
 
-	u32 nResponse = ReadBits (3);
-
-	ReadBits (TURN_CYCLES);
-
-	if (nResponse != DP_OK)
+	u32 nResponse = 0;
+	for (unsigned nAttempt = 0; nAttempt < SWD_WAIT_RETRIES; ++nAttempt)
 	{
-		EndTransaction ();
+		WriteBits (nRequest, 7);
 
-		LOGWARN ("Cannot write (req 0x%02X, data 0x%X, resp %u)",
-			 (unsigned) nRequest, nData, nResponse);
+		ReadBits (1 + TURN_CYCLES);	// park bit (not driven) and turn cycle
 
-		return FALSE;
+		nResponse = ReadBits (3);
+
+		ReadBits (TURN_CYCLES);
+
+		if (nResponse == DP_OK)
+		{
+			WriteBits (nData, 32);
+			WriteBits (parity32 (nData), 1);
+
+			return TRUE;
+		}
+
+		// With ORUNDETECT enabled, WAIT/FAULT still requires a 33-bit data phase.
+		if (nResponse == DP_WAIT || nResponse == DP_FAULT)
+		{
+			WriteBits (0, 32);
+			WriteBits (0, 1);
+		}
+
+		if (nResponse == DP_WAIT && nRequest != WR_DP_ABORT)
+		{
+			ClearOverrun ();
+			continue;
+		}
+
+		break;
 	}
 
-	WriteBits (nData, 32);
-	WriteBits (parity32 (nData), 1);
+	EndTransaction ();
 
-	return TRUE;
+	LOGWARN ("Cannot write (req 0x%02X, data 0x%X, resp %u)",
+		 (unsigned) nRequest, nData, nResponse);
+
+	return FALSE;
 }
 
 boolean CSWDLoader::ReadData (u8 nRequest, u32 *pData)
 {
-	WriteBits (nRequest, 7);
-
 	assert (nRequest & 0x80);
-	ReadBits (1 + TURN_CYCLES);	// park bit (not driven) and turn cycle
 
-	u32 nResponse = ReadBits (3);
-
-	if (nResponse != DP_OK)
+	u32 nResponse = 0;
+	for (unsigned nAttempt = 0; nAttempt < SWD_WAIT_RETRIES; ++nAttempt)
 	{
+		WriteBits (nRequest, 7);
+
+		ReadBits (1 + TURN_CYCLES);	// park bit (not driven) and turn cycle
+
+		nResponse = ReadBits (3);
+
+		if (nResponse == DP_OK)
+		{
+			u32 nData = ReadBits (32);
+
+			u32 nParity = ReadBits (1);
+			if (nParity != parity32 (nData))
+			{
+				ReadBits (TURN_CYCLES);
+
+				EndTransaction ();
+
+				LOGWARN ("Parity error (req 0x%02X)", (unsigned) nRequest);
+
+				return FALSE;
+			}
+
+			assert (pData != 0);
+			*pData = nData;
+
+			ReadBits (TURN_CYCLES);
+
+			return TRUE;
+		}
+
+		// With ORUNDETECT enabled, WAIT/FAULT still requires a 33-bit data phase.
+		if (nResponse == DP_WAIT || nResponse == DP_FAULT)
+		{
+			ReadBits (32);
+			ReadBits (1);
+		}
+
 		ReadBits (TURN_CYCLES);
 
-		EndTransaction ();
+		if (nResponse == DP_WAIT)
+		{
+			ClearOverrun ();
+			continue;
+		}
 
-		LOGWARN ("Cannot read (req 0x%02X, resp %u)", (unsigned) nRequest, nResponse);
-
-		return FALSE;
+		break;
 	}
 
-	u32 nData = ReadBits (32);
+	EndTransaction ();
 
-	u32 nParity = ReadBits (1);
-	if (nParity != parity32 (nData))
-	{
-		ReadBits (TURN_CYCLES);
+	LOGWARN ("Cannot read (req 0x%02X, resp %u)", (unsigned) nRequest, nResponse);
 
-		EndTransaction ();
-
-		LOGWARN ("Parity error (req 0x%02X)", (unsigned) nRequest);
-
-		return FALSE;
-	}
-
-	assert (pData != 0);
-	*pData = nData;
-
-	ReadBits (TURN_CYCLES);
-
-	return TRUE;
+	return FALSE;
 }
 
 void CSWDLoader::SelectTarget (u32 nCPUAPID, u8 uchInstanceID)
