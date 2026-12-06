@@ -76,6 +76,7 @@ private:
 
 	boolean WriteData (u8 uchRequest, u32 nData);
 	boolean ReadData (u8 uchRequest, u32 *pData);
+	void ClearOverrun (void);
 
 	void SelectTarget (u32 nCPUAPID, u8 uchInstanceID);
 
