@@ -35,6 +35,7 @@
 
 #define TURN_CYCLES		1
 #define SWD_WAIT_RETRIES	16
+#define SWD_PWRUP_RETRIES	64
 
 // SWD-DP Requests
 #define WR_DP_ABORT		0x81
@@ -332,21 +333,26 @@ boolean CSWDLoader::PowerOn (void)
 		return FALSE;
 	}
 
-	u32 nCtrlStat;
-	if (!ReadData (RD_DP_CTRL_STAT, &nCtrlStat))
+	const u32 nAckMask = DP_CTRL_STAT_CDBGPWRUPACK | DP_CTRL_STAT_CSYSPWRUPACK;
+	for (unsigned nAttempt = 0; nAttempt < SWD_PWRUP_RETRIES; ++nAttempt)
 	{
-		return FALSE;
+		u32 nCtrlStat;
+		if (!ReadData (RD_DP_CTRL_STAT, &nCtrlStat))
+		{
+			return FALSE;
+		}
+
+		if ((nCtrlStat & nAckMask) == nAckMask)
+		{
+			return TRUE;
+		}
+
+		WriteIdle ();
 	}
 
-	if (   !(nCtrlStat & DP_CTRL_STAT_CDBGPWRUPACK)
-	    || !(nCtrlStat & DP_CTRL_STAT_CSYSPWRUPACK))
-	{
-		EndTransaction ();
+	EndTransaction ();
 
-		return FALSE;
-	}
-
-	return TRUE;
+	return FALSE;
 }
 
 boolean CSWDLoader::WriteMem (u32 nAddress, u32 nData)
