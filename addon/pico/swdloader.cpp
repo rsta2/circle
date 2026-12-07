@@ -89,7 +89,7 @@
 	#define DHCSR_C_DEBUGEN			BIT(0)
 	#define DHCSR_C_HALT			BIT(1)
 	#define DHCSR_DBGKEY__SHIFT		16
-		#define DHCSR_DBGKEY_KEY		0xA05F
+		#define DHCSR_DBGKEY_KEY		0xA05FU
 #define DCRSR			0xE000EDF4
 	#define DCRSR_REGSEL__SHIFT		0
 		#define DCRSR_REGSEL_R15		15	// PC register
