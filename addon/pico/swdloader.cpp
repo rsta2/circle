@@ -36,6 +36,8 @@
 #define TURN_CYCLES		1
 #define SWD_WAIT_RETRIES	16
 #define SWD_PWRUP_RETRIES	64
+#define SWD_CHUNK_BURST_BYTES	64U
+#define SWD_TAR_BOUNDARY	1024U
 
 // SWD-DP Requests
 #define WR_DP_ABORT		0x81
@@ -228,11 +230,17 @@ boolean CSWDLoader::LoadChunk (const void *pChunk, size_t nChunkSize, u32 nAddre
 {
 	const u32 *pChunk32 = (const u32 *) pChunk;
 	assert (pChunk32 != 0);
+	assert ((nChunkSize & 3) == 0);
+	assert ((nAddress & 3) == 0);
+
+	if (nChunkSize == 0)
+	{
+		return TRUE;
+	}
 
 	u32 nFirstWord = *pChunk32;
 	u32 nAddressCopy = nAddress;
 
-	assert ((nChunkSize & 3) == 0);
 	while (nChunkSize > 0)
 	{
 		BeginTransaction ();
@@ -244,38 +252,42 @@ boolean CSWDLoader::LoadChunk (const void *pChunk, size_t nChunkSize, u32 nAddre
 			return FALSE;
 		}
 
-		const size_t BlockSize = 1024;
-		for (unsigned i = 0; i < BlockSize; i += 4)
+		// ADIv5 MEM-AP auto-increment is only guaranteed within a 1 KiB boundary;
+		// also bound each critical section to SWD_CHUNK_BURST_BYTES.
+		size_t nBurst = SWD_TAR_BOUNDARY - (nAddress & (SWD_TAR_BOUNDARY - 1));
+		if (nBurst > SWD_CHUNK_BURST_BYTES)
+		{
+			nBurst = SWD_CHUNK_BURST_BYTES;
+		}
+		if (nBurst > nChunkSize)
+		{
+			nBurst = nChunkSize;
+		}
+
+		for (size_t i = 0; i < nBurst; i += 4)
 		{
 			if (!WriteData (WR_AP_DRW, *pChunk32++))
 			{
-				LOGERR ("Memory write failed (0x%X)", nAddress);
+				LOGERR ("Memory write failed (0x%X)", nAddress + (u32) i);
 
 				return FALSE;
 			}
-
-			if (nChunkSize > 4)
-			{
-				nChunkSize -= 4;
-			}
-			else
-			{
-				nChunkSize = 0;
-				break;
-			}
 		}
 
-		nAddress += BlockSize;
+		nAddress += (u32) nBurst;
+		nChunkSize -= nBurst;
 
 		EndTransaction ();
 	}
 
 	BeginTransaction ();
 
-	u32 nFirstWordRead;
+	u32 nFirstWordRead = 0;
 	if (!ReadMem (nAddressCopy, &nFirstWordRead))
 	{
 		LOGERR ("Memory read failed (0x%X)", nAddressCopy);
+
+		return FALSE;
 	}
 
 	EndTransaction ();
