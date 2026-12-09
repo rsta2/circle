@@ -144,21 +144,32 @@ boolean CDWUSBGadget::UpdatePlugAndPlay (void)
 		m_bPnPEvent[PnPEventSuspend] = FALSE;
 		bResult = TRUE;
 
-		// Remove EPs
-		OnSuspend ();
+		// Disable all interrupts before removing endpoints so a pending USB IRQ
+		// cannot dereference deleted or null endpoint objects.
+		PeripheralEntry ();
 
-		delete m_pEP[0];
-
-		// Disable all interrupts
 		CDWHCIRegister AHBConfig (DWHCI_CORE_AHB_CFG);
 		AHBConfig.Read ();
 		AHBConfig.And (~DWHCI_CORE_AHB_CFG_GLOBALINT_MASK);
 		AHBConfig.Write ();
 
+		PeripheralExit ();
+
+		// Remove EPs
+		OnSuspend ();
+
+		delete m_pEP[0];
+
+		PeripheralEntry ();
+
 		if (!InitCore ())
 		{
+			PeripheralExit ();
+
 			LOGPANIC ("Cannot initialize core");
 		}
+
+		PeripheralExit ();
 
 		// Re-create EPs
 		size_t nDescLength;
@@ -173,9 +184,13 @@ boolean CDWUSBGadget::UpdatePlugAndPlay (void)
 		m_State = StateSuspended;
 
 		// Enable all interrupts
+		PeripheralEntry ();
+
 		AHBConfig.Read ();
 		AHBConfig.Or (DWHCI_CORE_AHB_CFG_GLOBALINT_MASK);
 		AHBConfig.Write ();
+
+		PeripheralExit ();
 	}
 	else if (m_bPnPEvent[PnPEventConfigured])
 	{
@@ -325,7 +340,7 @@ void CDWUSBGadget::InitCoreDevice (void)
 
 	CDWHCIRegister EachEPInterrupt (DWHCI_DEV_EACH_EP_INT, ~0U);
 	EachEPInterrupt.Write ();
-	CDWHCIRegister EachEPInterruptMask (DWHCI_DEV_EACH_EP_INT, 0);
+	CDWHCIRegister EachEPInterruptMask (DWHCI_DEV_EACH_EP_INT_MASK, 0);
 	EachEPInterruptMask.Write ();
 
 	// Initialize all IN EP registers
@@ -357,7 +372,7 @@ void CDWUSBGadget::InitCoreDevice (void)
 		{
 			CDWHCIRegister DeviceCtrl (DWHCI_DEV_CTRL);
 			DeviceCtrl.Read ();
-			DeviceCtrl.Set (DWHCI_DEV_CTRL_SET_GLOBAL_OUT_NAK);
+			DeviceCtrl.Or (DWHCI_DEV_CTRL_SET_GLOBAL_OUT_NAK);
 			DeviceCtrl.Write ();
 
 			CDWHCIRegister IntStatus (DWHCI_CORE_INT_STAT);
@@ -376,10 +391,13 @@ void CDWUSBGadget::InitCoreDevice (void)
 			OutEPInterrupt.Write ();
 
 			DeviceCtrl.Read ();
-			DeviceCtrl.Set (DWHCI_DEV_CTRL_CLEAR_GLOBAL_OUT_NAK);
+			DeviceCtrl.Or (DWHCI_DEV_CTRL_CLEAR_GLOBAL_OUT_NAK);
 			DeviceCtrl.Write ();
 		}
-		OutEPCtrl.Write ();
+		else
+		{
+			OutEPCtrl.Write ();
+		}
 
 		CDWHCIRegister OutEPXferSize (DWHCI_DEV_OUT_EP_XFER_SIZ (i), 0);
 		OutEPXferSize.Write ();
