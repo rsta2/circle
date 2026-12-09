@@ -247,6 +247,8 @@ boolean CSWDLoader::LoadChunk (const void *pChunk, size_t nChunkSize, u32 nAddre
 
 		if (!WriteData (WR_AP_TAR, nAddress))
 		{
+			EndTransaction ();
+
 			LOGERR ("Cannot write TAR (0x%X)", nAddress);
 
 			return FALSE;
@@ -268,6 +270,8 @@ boolean CSWDLoader::LoadChunk (const void *pChunk, size_t nChunkSize, u32 nAddre
 		{
 			if (!WriteData (WR_AP_DRW, *pChunk32++))
 			{
+				EndTransaction ();
+
 				LOGERR ("Memory write failed (0x%X)", nAddress + (u32) i);
 
 				return FALSE;
@@ -285,6 +289,8 @@ boolean CSWDLoader::LoadChunk (const void *pChunk, size_t nChunkSize, u32 nAddre
 	u32 nFirstWordRead = 0;
 	if (!ReadMem (nAddressCopy, &nFirstWordRead))
 	{
+		EndTransaction ();
+
 		LOGERR ("Memory read failed (0x%X)", nAddressCopy);
 
 		return FALSE;
