@@ -864,7 +864,7 @@ u32 CEMMCDevice::GetClockDivider (u32 base_clock, u32 target_rate)
 		targetted_divisor = base_clock / target_rate;
 		if (base_clock % target_rate)
 		{
-			targetted_divisor--;
+			targetted_divisor++;
 		}
 	}
 
@@ -882,7 +882,7 @@ u32 CEMMCDevice::GetClockDivider (u32 base_clock, u32 target_rate)
 		int divisor = -1;
 		for (int first_bit = 31; first_bit >= 0; first_bit--)
 		{
-			u32 bit_test = (1 << first_bit);
+			u32 bit_test = (1U << first_bit);
 			if (targetted_divisor & bit_test)
 			{
 				divisor = first_bit;
@@ -955,9 +955,11 @@ int CEMMCDevice::SwitchClockRate (u32 base_clock, u32 target_rate)
 	}
 
 	// Wait for the command inhibit (CMD and DAT) bits to clear
-	while (read32 (EMMC_STATUS) & 3)
+	if (TimeoutWait (EMMC_STATUS, 3, 0, 1000000) < 0)
 	{
-		usDelay (1000);
+		LogWrite (LogError, "Timeout waiting for CMD/DAT inhibit to clear");
+
+		return -1;
 	}
 
 	// Set the SD clock off
