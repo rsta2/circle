@@ -64,6 +64,14 @@ SECTIONS
 		__tdata_end = .;
 	}
 
+	.tbss (NOLOAD) : ALIGN(8) {
+		__tbss_start = .;
+
+		*(.tbss .tbss.*)
+
+		__tbss_end = .;
+	}
+
 	.bss : {
 		__bss_start = .;
 
@@ -71,14 +79,6 @@ SECTIONS
 		*(COMMON)
 
 		__bss_end = .;
-	}
-
-	.tbss (NOLOAD) : ALIGN(8) {
-		__tbss_start = .;
-
-		*(.tbss .tbss.*)
-
-		__tbss_end = .;
 	}
 
 	_end = .;
