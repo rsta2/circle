@@ -103,6 +103,18 @@ boolean CDMASoundBuffers::Prepare (void)
 		if (   !SetupDMAControlBlock (0)
 		    || !SetupDMAControlBlock (1))
 		{
+			delete m_pControlBlock[0];
+			m_pControlBlock[0] = nullptr;
+			delete m_pControlBlock[1];
+			m_pControlBlock[1] = nullptr;
+			delete [] m_pDMABuffer[0];
+			m_pDMABuffer[0] = nullptr;
+			delete [] m_pDMABuffer[1];
+			m_pDMABuffer[1] = nullptr;
+
+			CMachineInfo::Get ()->FreeDMAChannel (m_nDMAChannel);
+			m_nDMAChannel = DMA_CHANNEL_MAX+1;
+
 			m_State = StateFailed;
 
 			return FALSE;
@@ -157,16 +169,34 @@ boolean CDMASoundBuffers::Start (TChunkCompletedHandler *pHandler, void *pParam)
 	m_pHandler = pHandler;
 	m_pParam = pParam;
 
-	// fill buffer 0
+	// fill buffers before starting DMA so CB[1] and buffer 1 are ready
+	// before the hardware can chain to them
 	m_nNextBuffer = 0;
 
-	if (   m_bDirectionOut
-	    && !GetNextChunk (TRUE))
+	if (m_bDirectionOut)
 	{
-		return FALSE;
-	}
+		m_pControlBlock[0]->nNextControlBlockAddress =
+			BUS_ADDRESS ((uintptr) m_pControlBlock[1]);
 
-	if (!m_bDirectionOut)
+		if (!GetNextChunk (TRUE))
+		{
+			return FALSE;
+		}
+
+		if (GetNextChunk (FALSE))
+		{
+			m_State = StateRunning;
+		}
+		else
+		{
+			m_pControlBlock[0]->nNextControlBlockAddress = 0;
+			CleanAndInvalidateDataCacheRange ((uintptr) m_pControlBlock[0],
+							  sizeof (TDMAControlBlock));
+
+			m_State = StateTerminating;
+		}
+	}
+	else
 	{
 		// A dirty cache line written back after DMA starts can overwrite captured samples.
 		for (unsigned i = 0; i < 2; ++i)
@@ -174,9 +204,9 @@ boolean CDMASoundBuffers::Start (TChunkCompletedHandler *pHandler, void *pParam)
 			CleanAndInvalidateDataCacheRange ((uintptr) m_pDMABuffer[i],
 							  m_nChunkSize * sizeof (u32));
 		}
-	}
 
-	m_State = StateRunning;
+		m_State = StateRunning;
+	}
 
 	// start DMA
 	PeripheralEntry ();
@@ -193,24 +223,6 @@ boolean CDMASoundBuffers::Start (TChunkCompletedHandler *pHandler, void *pParam)
 					         | CS_ACTIVE);
 
 	PeripheralExit ();
-
-	// fill buffer 1
-	if (   m_bDirectionOut
-	    && !GetNextChunk (FALSE))
-	{
-		m_SpinLock.Acquire ();
-
-		if (m_State == StateRunning)
-		{
-			PeripheralEntry ();
-			write32 (ARM_DMACHAN_NEXTCONBK (m_nDMAChannel), 0);
-			PeripheralExit ();
-
-			m_State = StateTerminating;
-		}
-
-		m_SpinLock.Release ();
-	}
 
 	return TRUE;
 }
@@ -456,9 +468,9 @@ boolean CDMASoundBuffers::SetupDMAControlBlock (unsigned nID)
 							     | TI_INTEN;
 		m_pControlBlock[nID]->nSourceAddress = (m_nIOAddress & 0xFFFFFF) + GPU_IO_BASE;
 		m_pControlBlock[nID]->nDestinationAddress = BUS_ADDRESS ((uintptr) m_pDMABuffer[nID]);
-		m_pControlBlock[nID]->nTransferLength = m_nChunkSize * sizeof (u32);
 	}
 
+	m_pControlBlock[nID]->nTransferLength = m_nChunkSize * sizeof (u32);
 	m_pControlBlock[nID]->n2DModeStride = 0;
 	m_pControlBlock[nID]->nReserved[0]  = 0;
 	m_pControlBlock[nID]->nReserved[1]  = 0;
