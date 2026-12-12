@@ -554,13 +554,13 @@ void CTimer::InterruptHandler (void)
 	u32 nCompare = read32 (ARM_SYSTIMER_C3);
 	do
 	{
+		write32 (ARM_SYSTIMER_CS, 1 << 3);
+
 		nCompare += CLOCKHZ / HZ;
 
 		write32 (ARM_SYSTIMER_C3, nCompare);
 	}
 	while ((int) (nCompare - read32 (ARM_SYSTIMER_CLO)) < 2);	// time may drift
-
-	write32 (ARM_SYSTIMER_CS, 1 << 3);
 
 	PeripheralExit ();
 #else
