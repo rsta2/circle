@@ -130,7 +130,10 @@ void CUSBMIDIDevice::RegisterPacketHandler (TMIDIPacketHandlerEx *pPacketHandler
 
 boolean CUSBMIDIDevice::SendEventPackets (const u8 *pData, unsigned nLength)
 {
-	if (!m_pSendEventsHandler)
+	if (   !m_pSendEventsHandler
+	    || !pData
+	    || nLength == 0
+	    || (nLength % EventPacketSize) != 0)
 	{
 		return FALSE;
 	}
@@ -146,10 +149,30 @@ boolean CUSBMIDIDevice::SendPlainMIDI (unsigned nCable, const u8 *pData, unsigne
 	assert (nLength > 0);
 	assert (nChunkSize % 4 == 0);
 
-	size_t nBufferSize = nLength * 4;		// worst case
+	if (   nCable > 15
+	    || pData == 0
+	    || nLength == 0
+	    || (nChunkSize % EventPacketSize) != 0)
+	{
+		return FALSE;
+	}
+
+	u8 StackBuffer[256];
+	u8 *pHeapBuffer = nullptr;
+	u8 *pBufferStart = StackBuffer;
+	size_t nBufferSize = static_cast<size_t> (nLength) * EventPacketSize;	// worst case
+	if (nBufferSize > sizeof (StackBuffer))
+	{
+		pHeapBuffer = new u8[nBufferSize];
+		if (!pHeapBuffer)
+		{
+			return FALSE;
+		}
+		pBufferStart = pHeapBuffer;
+	}
+
 	size_t nBufferValid = 0;
-	u8 Buffer[nBufferSize];
-	u8 *pBuffer = Buffer;
+	u8 *pBuffer = pBufferStart;
 
 	unsigned nState = 0;
 	unsigned nPacketLength = 0;
@@ -160,14 +183,22 @@ boolean CUSBMIDIDevice::SendPlainMIDI (unsigned nCable, const u8 *pData, unsigne
 		switch (nState)
 		{
 		case 0:					// handle MIDI status code
-			if (uchByte < 0xF0)		// channel voice message
+			if (uchByte < 0x80)		// data byte where status expected
+			{
+				CLogger::Get ()->Write (FromMIDI, LogWarning,
+							"Invalid MIDI status byte (0x%X)",
+							(unsigned) uchByte);
+				delete [] pHeapBuffer;
+				return FALSE;
+			}
+			else if (uchByte < 0xF0)	// channel voice message
 			{
 				*pBuffer++ = (nCable << 4) | (uchByte >> 4);
 				nBufferValid++;
 				nPacketLength = cin_to_length[uchByte >> 4];
 				nState = 1;
 			}
-			else				// system common messages
+			else				// system common / real-time messages
 			{
 				switch (uchByte)
 				{
@@ -195,13 +226,19 @@ boolean CUSBMIDIDevice::SendPlainMIDI (unsigned nCable, const u8 *pData, unsigne
 					break;
 
 				case 0xF6:		// tune request
+					*pBuffer++ = (nCable << 4) | 5;
+					nBufferValid++;
+					nPacketLength = 1;
+					nState = 1;
+					break;
+
 				case 0xF8:		// timing clock
 				case 0xFA:		// start
 				case 0xFB:		// continue
 				case 0xFC:		// stop
 				case 0xFE:		// active sensing
 				case 0xFF:		// reset
-					*pBuffer++ = (nCable << 4) | 5;
+					*pBuffer++ = (nCable << 4) | 0xF;
 					nBufferValid++;
 					nPacketLength = 1;
 					nState = 1;
@@ -211,6 +248,7 @@ boolean CUSBMIDIDevice::SendPlainMIDI (unsigned nCable, const u8 *pData, unsigne
 					CLogger::Get ()->Write (FromMIDI, LogWarning,
 								"Unsupported MIDI status code (0x%X)",
 								(unsigned) uchByte);
+					delete [] pHeapBuffer;
 					return FALSE;
 				}
 			}
@@ -268,31 +306,38 @@ boolean CUSBMIDIDevice::SendPlainMIDI (unsigned nCable, const u8 *pData, unsigne
 	if (nState != 0)
 	{
 		CLogger::Get ()->Write (FromMIDI, LogWarning, "Incomplete MIDI message");
+		delete [] pHeapBuffer;
 
 		return FALSE;
 	}
 
-	//debug_hexdump (Buffer, nBufferValid, FromMIDI);
+	//debug_hexdump (pBufferStart, nBufferValid, FromMIDI);
 
+	boolean bResult = TRUE;
 	if (nChunkSize == 0)
 	{
-		return SendEventPackets (Buffer, nBufferValid);
+		bResult = SendEventPackets (pBufferStart, nBufferValid);
 	}
-
-	for (pBuffer = Buffer; nBufferValid > 0; pBuffer += nChunkSize, nBufferValid -= nChunkSize)
+	else
 	{
-		if (nChunkSize > nBufferValid)
+		for (pBuffer = pBufferStart; nBufferValid > 0; pBuffer += nChunkSize, nBufferValid -= nChunkSize)
 		{
-			nChunkSize = nBufferValid;
-		}
+			if (nChunkSize > nBufferValid)
+			{
+				nChunkSize = nBufferValid;
+			}
 
-		if (!SendEventPackets (pBuffer, nChunkSize))
-		{
-			return FALSE;
+			if (!SendEventPackets (pBuffer, nChunkSize))
+			{
+				bResult = FALSE;
+				break;
+			}
 		}
 	}
 
-	return TRUE;
+	delete [] pHeapBuffer;
+
+	return bResult;
 }
 
 void CUSBMIDIDevice::SetAllSoundOffOnUSBError (boolean bEnable)
@@ -310,10 +355,10 @@ boolean CUSBMIDIDevice::CallPacketHandler (u8 *pData, unsigned nLength)
 	u8 *pEnd = pData + nLength;
 	for (u8 *pPacket = pData; pPacket < pEnd; pPacket += EventPacketSize)
 	{
-		// Follow the Linux driver's example and ignore packets with Cable
-		// Number == Code Index Number == 0, which some devices seem to
-		// generate as padding in spite of their status as reserved.
-		if (   pPacket[0] != 0
+		// Ignore packets with reserved CIN 0 or 1 (length 0), including
+		// Cable Number == Code Index Number == 0 padding packets.
+		unsigned nPacketLength = cin_to_length[pPacket[0] & 0x0F];
+		if (   nPacketLength != 0
 #ifdef USB_MIDI_CHECK_INCOMING
 		    && IsValidEventPacket (pPacket)
 #endif
@@ -322,8 +367,7 @@ boolean CUSBMIDIDevice::CallPacketHandler (u8 *pData, unsigned nLength)
 			if (m_pPacketHandler != 0)
 			{
 				unsigned nCable = pPacket[0] >> 4;
-				unsigned nLength = cin_to_length[pPacket[0] & 0x0F];
-				(*m_pPacketHandler) (nCable, pPacket+1, nLength,
+				(*m_pPacketHandler) (nCable, pPacket+1, nPacketLength,
 						     m_nDeviceNumber, m_pPacketHandlerParam);
 			}
 
