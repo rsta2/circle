@@ -41,12 +41,17 @@ void free (void *pBlock)
 
 void *calloc (size_t nBlocks, size_t nSize)
 {
+	if (   nBlocks != 0
+	    && nSize > (size_t) -1 / nBlocks)
+	{
+		return 0;		// nBlocks * nSize does not fit into size_t
+	}
+
 	nSize *= nBlocks;
 	if (nSize == 0)
 	{
 		nSize = 1;
 	}
-	assert (nSize >= nBlocks);
 
 	void *pNewBlock = CMemorySystem::HeapAllocate (nSize, HEAP_DEFAULT_MALLOC);
 	if (pNewBlock != 0)
