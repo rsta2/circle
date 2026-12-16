@@ -2,7 +2,7 @@
 // dwhcixferstagedata.cpp
 //
 // Circle - A C++ bare metal environment for Raspberry Pi
-// Copyright (C) 2014-2025  R. Stange <rsta2@o2online.de>
+// Copyright (C) 2014-2026  R. Stange <rsta2@gmx.net>
 // 
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -44,6 +44,7 @@ CDWHCITransferStageData::CDWHCITransferStageData (unsigned	 nChannel,
 	m_bStatusStage (bStatusStage),
 	m_nTimeoutHZ (USB_TIMEOUT_NONE),
 	m_bSplitComplete (FALSE),
+	m_bSplitOwner (FALSE),
 	m_nTotalBytesTransfered (0),
 	m_nIsoPackets (0),
 	m_nState (0),
@@ -176,6 +177,8 @@ CDWHCITransferStageData::CDWHCITransferStageData (unsigned	 nChannel,
 
 CDWHCITransferStageData::~CDWHCITransferStageData (void)
 {
+	ReleaseSplit ();
+
 	delete m_pFrameScheduler;
 	m_pFrameScheduler = 0;
 
@@ -457,6 +460,39 @@ u32 CDWHCITransferStageData::GetPacketsToTransfer (void) const
 boolean CDWHCITransferStageData::IsSplit (void) const
 {
 	return m_bSplitTransaction;
+}
+
+boolean CDWHCITransferStageData::TryAcquireSplit (void)
+{
+	assert (m_bSplitTransaction);
+
+	// split transactions only need to be serialized, if they share a single TT
+	if (!m_pDevice->IsSingleTT ())
+	{
+		return TRUE;
+	}
+
+	if (!m_bSplitOwner)
+	{
+		CUSBDevice *pTTHubDevice = m_pDevice->GetTTHubDevice ();
+		assert (pTTHubDevice != 0);
+
+		m_bSplitOwner = pTTHubDevice->TryAcquireTT ();
+	}
+
+	return m_bSplitOwner;
+}
+
+void CDWHCITransferStageData::ReleaseSplit (void)
+{
+	if (m_bSplitOwner)
+	{
+		m_bSplitOwner = FALSE;
+
+		CUSBDevice *pTTHubDevice = m_pDevice->GetTTHubDevice ();
+		assert (pTTHubDevice != 0);
+		pTTHubDevice->ReleaseTT ();
+	}
 }
 
 boolean CDWHCITransferStageData::IsSplitComplete (void) const
