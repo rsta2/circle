@@ -125,6 +125,11 @@ Adding block cursor support to CScreenDevice
 Adding backlight cmdline.txt option
 Adding RTL8153 NIC support
 Extending class CString
+Extending NTP support
+Adding WLAN support for Redbear IOT pHAT
+Testing several different USB HID devices
+XPT2046 mirroring
+Adding RoboPeak USB driver
 
 Pete Moore
 Adding configure support for macOS
@@ -164,3 +169,31 @@ Fixing hang on spurious USB disconnect during cold boot
 @Valefungo
 Fixing race condition in CSynchronizationEvent::Wait()
 Adding support for USB mice with generic 3-0-0 HID interface
+
+@meelash
+Keeping USB devices without supported function
+
+@yeokiwi
+Adding CM5 eMMC support
+
+Jens Kirchheimer
+Adding USB MIDI support for Roland MC-101
+
+Nicholas Ellis
+UAC1 audio gadget and sample
+Many fixes for the USB gadget and other modules
+
+Hannes Janetzek
+Clear pending flag when a xHCI transfer cannot be submitted
+
+Jamie Honnaker
+Fixing property mailbox handling with multi-core
+Fixing segment order in circle.ld
+
+@phranck
+Fixing calculation of RAM size
+
+@RetroGearJP
+Fixing access to samples of SoundFormatSigned24 with 3 bytes
+Skiping the channels of Write(), which the hardware does not have
+Determining the completed DMA buffer of cyclic transfers from the hardware
