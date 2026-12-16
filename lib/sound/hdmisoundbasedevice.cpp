@@ -147,6 +147,7 @@ REG (TxPhyPowerDownControl, UNUSED, UNUSED, RegPHY, 0x04, 0, 0);
 #endif
 
 static const char DeviceName[] = "sndhdmi";
+static const char Device1Name[] = "sndhdmi1";
 static const char From[] = "sndhdmi";
 
 CHDMISoundBaseDevice::CHDMISoundBaseDevice (CInterruptSystem *pInterrupt,
@@ -186,7 +187,7 @@ CHDMISoundBaseDevice::CHDMISoundBaseDevice (CInterruptSystem *pInterrupt,
 	assert (m_nChunkSize % IEC958_SUBFRAMES_PER_BLOCK == 0);
 	assert (m_nDevice <= 1);
 
-	CDeviceNameService::Get ()->AddDevice (DeviceName, this, FALSE);
+	CDeviceNameService::Get ()->AddDevice (m_nDevice ? Device1Name : DeviceName, this, FALSE);
 }
 
 CHDMISoundBaseDevice::CHDMISoundBaseDevice (unsigned nSampleRate, unsigned nDevice)
@@ -221,7 +222,7 @@ CHDMISoundBaseDevice::CHDMISoundBaseDevice (unsigned nSampleRate, unsigned nDevi
 	assert (m_nSampleRate > 0);
 	assert (m_nDevice <= 1);
 
-	CDeviceNameService::Get ()->AddDevice (DeviceName, this, FALSE);
+	CDeviceNameService::Get ()->AddDevice (m_nDevice ? Device1Name : DeviceName, this, FALSE);
 }
 
 CHDMISoundBaseDevice::~CHDMISoundBaseDevice (void)
@@ -230,7 +231,7 @@ CHDMISoundBaseDevice::~CHDMISoundBaseDevice (void)
 		|| m_State == HDMISoundIdle
 		|| m_State == HDMISoundError);
 
-	CDeviceNameService::Get ()->RemoveDevice (DeviceName, FALSE);
+	CDeviceNameService::Get ()->RemoveDevice (m_nDevice ? Device1Name : DeviceName, FALSE);
 
 	ResetHDMI ();
 
