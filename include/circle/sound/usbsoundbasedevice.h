@@ -61,6 +61,9 @@ public:
 	/// \return Pointer to sound controller object
 	CSoundController *GetController (void) override;
 
+	/// \return The used HW sound format
+	TSoundFormat GetHWFormat (void) const		{ return m_HWFormat; }
+
 protected:
 	/// \brief May override this to provide the sound samples
 	/// \param pBuffer    Buffer where the samples have to be placed
@@ -107,6 +110,7 @@ private:
 	};
 
 private:
+	TSoundFormat m_HWFormat;
 	unsigned m_nBitResolution;
 	unsigned m_nTXSubframeSize;
 	unsigned m_nRXSubframeSize;

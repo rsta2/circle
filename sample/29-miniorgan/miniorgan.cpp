@@ -2,7 +2,7 @@
 // miniorgan.cpp
 //
 // Circle - A C++ bare metal environment for Raspberry Pi
-// Copyright (C) 2017-2023  R. Stange <rsta2@o2online.de>
+// Copyright (C) 2017-2026  R. Stange <rsta2@gmx.net>
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -362,8 +362,15 @@ unsigned CMiniOrgan::GetChunk (u32 *pBuffer, unsigned nChunkSize)
 		for (unsigned i = 0; i < nChannels; i++)
 		{
 #ifdef USE_USB
-			*pBuffer = nSample;
-			pBuffer = (u32 *) ((u8 *) pBuffer + 3);
+			if (GetHWFormat () == SoundFormatSigned24)
+			{
+				*pBuffer = nSample;
+				pBuffer = (u32 *) ((u8 *) pBuffer + 3);
+			}
+			else
+			{
+				*pBuffer++ = nSample << 8;
+			}
 #else
 			*pBuffer++ = nSample;
 #endif

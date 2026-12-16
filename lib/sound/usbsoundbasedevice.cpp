@@ -33,7 +33,8 @@ static const char DeviceName[] = "sndusb";
 
 CUSBSoundBaseDevice::CUSBSoundBaseDevice (unsigned nSampleRate, TDeviceMode DeviceMode,
 					  unsigned nDevice)
-:	m_nBitResolution (CKernelOptions::Get ()->GetSoundOption () == 24 ? 24 : 16),
+:	m_HWFormat (SoundFormatUnknown),
+	m_nBitResolution (CKernelOptions::Get ()->GetSoundOption () == 24 ? 24 : 16),
 	m_nTXSubframeSize (0),
 	m_nRXSubframeSize (0),
 	m_nSampleRate (nSampleRate),
@@ -88,6 +89,7 @@ CUSBSoundBaseDevice::CUSBSoundBaseDevice (unsigned nSampleRate, TDeviceMode Devi
 		}
 	}
 
+	m_HWFormat = SoundFormat;
 	Setup (SoundFormat, 0, m_nSampleRate, nHWTXChannels, nHWRXChannels, FALSE);
 
 	if (!m_nDevice)
