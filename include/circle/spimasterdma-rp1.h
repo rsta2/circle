@@ -75,7 +75,8 @@ private:
 	CGPIOPin m_CE0;
 	CGPIOPin m_CE1;
 
-	boolean m_bTxStatus;
+	unsigned m_nPendingChannels;
+	boolean m_bDMAStatus;
 
 	TSPICompletionRoutine *m_pCompletionRoutine;
 	void *m_pCompletionParam;

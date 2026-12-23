@@ -292,7 +292,8 @@ void CSPIMasterDMA::StartWriteRead (unsigned nChipSelect, const void *pWriteBuff
 
 	write32 (SPI_SSIENR, SPI_SSIENR_ENABLE);
 
-	m_bTxStatus = FALSE;
+	m_nPendingChannels = BIT (m_RxDMA.GetChannelNumber ()) | BIT (m_TxDMA.GetChannelNumber ());
+	m_bDMAStatus = TRUE;
 
 	m_RxDMA.SetCompletionRoutine (DMACompletionStub, this);
 	m_TxDMA.SetCompletionRoutine (DMACompletionStub, this);
@@ -303,15 +304,16 @@ void CSPIMasterDMA::StartWriteRead (unsigned nChipSelect, const void *pWriteBuff
 
 void CSPIMasterDMA::DMACompletionRoutine (unsigned nChannel, boolean bStatus)
 {
-	if (nChannel == m_TxDMA.GetChannelNumber ())
+	// The RP1 interrupt handler can report the two channels in either order.
+	if (!(m_nPendingChannels & BIT (nChannel)))
 	{
-		assert (!m_bTxStatus);
-		m_bTxStatus = bStatus;
+		return;
 	}
-	else
-	{
-		assert (nChannel == m_RxDMA.GetChannelNumber ());
 
+	m_bDMAStatus &= bStatus;
+	m_nPendingChannels &= ~BIT (nChannel);
+	if (!m_nPendingChannels)
+	{
 		write32 (SPI_DMACR, 0);
 
 		write32 (SPI_SER, 0);
@@ -321,7 +323,7 @@ void CSPIMasterDMA::DMACompletionRoutine (unsigned nChannel, boolean bStatus)
 
 		if (pCompletionRoutine)
 		{
-			(*pCompletionRoutine) (bStatus && m_bTxStatus, m_pCompletionParam);
+			(*pCompletionRoutine) (m_bDMAStatus, m_pCompletionParam);
 		}
 	}
 }
