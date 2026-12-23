@@ -23,6 +23,7 @@
 #include <circle/interrupt.h>
 #include <circle/dmachannel-rp1.h>
 #include <circle/gpiopin.h>
+#include <circle/spinlock.h>
 #include <circle/types.h>
 
 #ifndef _circle_spimasterdma_h
@@ -75,7 +76,8 @@ private:
 	CGPIOPin m_CE0;
 	CGPIOPin m_CE1;
 
-	boolean m_bTxStatus;
+	CSpinLock m_SpinLock;
+	unsigned m_nPendingChannels;
 
 	TSPICompletionRoutine *m_pCompletionRoutine;
 	void *m_pCompletionParam;

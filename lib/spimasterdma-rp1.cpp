@@ -133,6 +133,7 @@ CSPIMasterDMA::CSPIMasterDMA (CInterruptSystem *pInterruptSystem,
 	// RX channel must have higher priority (lower priority channels are allocated first)
 	m_TxDMA (DMA_CHANNEL_RP1_FAST, pInterruptSystem),
 	m_RxDMA (DMA_CHANNEL_RP1_FAST, pInterruptSystem),
+	m_nPendingChannels (0),
 	m_pCompletionRoutine (nullptr)
 {
 	if (   nDevice >= DEVICES
@@ -292,37 +293,57 @@ void CSPIMasterDMA::StartWriteRead (unsigned nChipSelect, const void *pWriteBuff
 
 	write32 (SPI_SSIENR, SPI_SSIENR_ENABLE);
 
-	m_bTxStatus = FALSE;
-
 	m_RxDMA.SetCompletionRoutine (DMACompletionStub, this);
 	m_TxDMA.SetCompletionRoutine (DMACompletionStub, this);
 
+	// An early RX error must not cancel TX before it has been started.
+	m_SpinLock.Acquire ();
+	m_nPendingChannels = BIT (m_RxDMA.GetChannelNumber ()) | BIT (m_TxDMA.GetChannelNumber ());
+
 	m_RxDMA.Start ();
 	m_TxDMA.Start ();
+	m_SpinLock.Release ();
 }
 
 void CSPIMasterDMA::DMACompletionRoutine (unsigned nChannel, boolean bStatus)
 {
-	if (nChannel == m_TxDMA.GetChannelNumber ())
+	// The RP1 interrupt handler can report the two channels in either order.
+	m_SpinLock.Acquire ();
+	if (!(m_nPendingChannels & BIT (nChannel)))
 	{
-		assert (!m_bTxStatus);
-		m_bTxStatus = bStatus;
+		m_SpinLock.Release ();
+
+		return;
 	}
-	else
+
+	m_nPendingChannels &= ~BIT (nChannel);
+	if (bStatus && m_nPendingChannels)
 	{
-		assert (nChannel == m_RxDMA.GetChannelNumber ());
+		m_SpinLock.Release ();
 
-		write32 (SPI_DMACR, 0);
+		return;
+	}
 
-		write32 (SPI_SER, 0);
+	m_nPendingChannels = 0;
+	m_SpinLock.Release ();
 
-		TSPICompletionRoutine *pCompletionRoutine = m_pCompletionRoutine;
-		m_pCompletionRoutine = nullptr;
+	write32 (SPI_DMACR, 0);
+	write32 (SPI_SER, 0);
 
-		if (pCompletionRoutine)
-		{
-			(*pCompletionRoutine) (bStatus && m_bTxStatus, m_pCompletionParam);
-		}
+	if (!bStatus)
+	{
+		// The other channel may never complete. Stop DMA and flush the FIFOs.
+		m_TxDMA.Cancel ();
+		m_RxDMA.Cancel ();
+		write32 (SPI_SSIENR, 0);
+	}
+
+	TSPICompletionRoutine *pCompletionRoutine = m_pCompletionRoutine;
+	m_pCompletionRoutine = nullptr;
+
+	if (pCompletionRoutine)
+	{
+		(*pCompletionRoutine) (bStatus, m_pCompletionParam);
 	}
 }
 
