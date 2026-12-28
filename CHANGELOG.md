@@ -3,8 +3,49 @@ Change Log
 
 This file contains the release notes (the major changes) since Circle Step30 for quick access. For earlier releases please checkout the respective git tag and look into README.md. More info is attached to the release tags (git cat-file tag StepNN) and is available in the git commit log.
 
+The 52nd Step
+-------------
+
+New features in this release:
+
+* Full-speed USB Audio Class version 1 playback and recording gadget with *sample/45-usbaudiogadget* and *test/uac1-gadget-simplex* and *test/uac1-gadget-duplex*. See [doc/usb-audio-gadget.md](doc/usb-audio-gadget.md).
+* Support HDMI audio via HDMI1 connector on Raspberry Pi 4 and 5, enable with `sounddev=sndhdmi1` in *sample/34-sounddevices*. `CBCMFrameBuffer::GetDisplayPort()` returns the attached display port.
+* Support MXL-86110 PHY with the MACB/GEM driver of Raspberry Pi 5 hardware revision 1.7 (not tested).
+* Support Embedded MMC on Compute Module 5.
+* Class `CNTPDaemon` can optionally use a NTP server, which is provided via DHCP.
+* Support WLAN via Redbear IOT pHAT, enable with system option `USE_REDBEAR_IOT`.
+* Support RoboPeak USB display, enable with system option `USE_USB_ROBOPEAK`.
+* Support AR1100 touchscreen controller in USB Digitizer mode.
+* Support display mirroring and SPI speed setting in the XPT2046 touchscreen driver.
+* Support USB MIDI for Roland MC-101.
+* Support USB audio devices with `SoundFormatSigned24_32` hardware format. Before only `SoundFormatSigned24` was supported. The discovered hardware format is returned by the new method `CUSBSoundBaseDevice::GetHWFormat()`.
+* With the new static `CUSBDeviceFactory::SetUserFactory()` and `CUSBDevice::SetGetUserConfigurationHandler()` an application can add USB device drivers, without patching the Circle USB library code.
+
+The deprecated character display drivers in *addon/display/* have been removed. You must explicitly use the class `CTerminalDevice` now to use the terminal mode on dot-matrix displays.
+
+The LVGL submodule in *addon/lvgl/lvgl/* is supported in v9.6.0 now.
+
+The recommended firmware version, which is downloaded in *boot/*, has been updated.
+
+Important fixes:
+
+* Allow only one active split transaction on Raspberry Pi 1-3 and Zero, when there is a full-speed or single-TT hub involved.
+* The computing of the memory size for Raspberry Pis with 3 GB RAM and with over 4 GB RAM was wrong.
+* USB devices without a supported function are managed now. Before its device driver was unloaded, which triggered a new attach process in plug-and-play mode.
+* Prioritize USB HID Digitizer over Mouse usage. A device, which provides both usages is accessed as touchscreen now.
+* Send an USB `GET_REPORT` request to some touchscreen devices (e.g. KeDei 7", ILITEK TP 7" and 8"), which need it to work.
+* A mouse wheel has been detected in the USB mouse driver, even when there was no wheel, because of a missing member variable initialization. This might have triggered a failed assertion.
+* The access to sound samples of `SoundFormatSigned24` with 3 bytes size was causing problems.
+* Rounding the clock divider in the EMMC SD card driver could have exceeded the maximum clock frequency.
+* The SWD loader for the Raspberry Pi Pico in *addon/pico/* has been improved with a number of fixes.
+* The `.tbss` segment is directly placed after `.tdata`. This is required by the new [circle-v3d](https://github.com/mmoroca/circle-v3d) library.
+
+There are many more mostly AI-assisted fixes especially for the USB gadget library (but not only), which are listed in the comment of the [release tag](https://github.com/rsta2/circle/releases/tag/Step52).
+
 Release 51.1.1
 --------------
+
+2026-09-25
 
 This hotfix release reverts a commit, which does not allow to use lld as the linker with Clang, which is planned to be used with circle-stdlib. Furthermore it comes with an additional sanity check for the 8BitDo gamepad drivers.
 

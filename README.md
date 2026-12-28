@@ -19,71 +19,44 @@ Circle is a free open-source project created by makers for makers. Because it ta
 - **Source-only distribution:** We publish Circle only as source code; no official binary releases are provided.
 - **Risk acknowledgement:** By using Circle you acknowledge the residual risks associated with bare-metal development and accept responsibility for verifying suitability and safety for your use case.
 
-Release 51.1.1
---------------
-
-This hotfix release reverts a commit, which does not allow to use lld as the linker with Clang, which is planned to be used with circle-stdlib. Furthermore it comes with an additional sanity check for the 8BitDo gamepad drivers.
-
-Release 51.1
-------------
-
-This release comes with **support for the Official 5" and 7" Touchscreens (v1 and v2)** with DSI interface **on the Raspberry Pi 5** in [addon/rp1dsi/](addon/rp1dsi). This can be tested with *sample/28-touchscreen* and *addon/lvgl/sample*. You have to set the `DSI_DISPLAY` variable in the respective *Makefile* to use the DSI displays.
-
-Another attempt to **overcome the dropped USB MIDI events problem** on the Raspberry Pi 1-3 and Zero has been made. The *cmdline.txt* option `usbboost=` has been extended and gets a bit-masked decimal parameter now, where each bit 0-3 enables an option, which can help to fix such problems. See the [doc/cmdline.txt](doc/cmdline.txt) for a detailed description. `usbboost=15` enables all options, but does work only, when the USB MIDI controller is directly connected to the USB root port (without hub).
-
-If you are using USB in FIQ mode on the Raspberry Pi 1-3 and Zero with the system option `USE_USB_FIQ`, you can try to enable the option `USB_MIDI_FIQ_COMPLETION` too to reduce the latency on delivering received MIDI events to the minimum. Your MIDI event packet handler must be able to run on `FIQ_LEVEL` in this case. Normally it runs on `IRQ_LEVEL`. Additionally you can define `USB_MIDI_CHECK_INCOMING` to validate incoming MIDI event packets, before calling the MIDI event packet handler.
-
-More news:
-
-* A new log severity `LogTrace` for frequent trace messages is introduced. Messages with this severity can be generated with the macro `LOGTRACE()`. Log messages of this kind are only displayed, when the option `loglevel=5` is specified in the file *cmdline.txt* on the SD card.
-* A number of 8BitDo Xbox360 gamepads and keyboards is supported now.
-* Support for USB mice with generic HID interface (3-0-0) has been added.
-* FatFs has been updated to R0.16 with patch 2.
-
-Fixes:
-
-* An invalid handling of TCP ACK for fragmented modem sessions has been corrected. This also solved the issue of sending scrambled TCP data over low-speed/-quality network links.
-* A race condition in `CSynchronizationEvent::Wait()` has been fixed, which could cause lost wake events, when this method had been called from an IRQ handler.
-* A spurious hang caused by unexpected USB Disconnect events on cold boot has been fixed.
-* Hidden WLAN SSIDs are supported now. You have to add the `scan_ssid=1` option for the hidden SSID to the file *wpa_supplicant.conf*.
-* USB mass-storage gadget has speed auto-negotiation and a robust host reset/suspend handling now.
-* Fixed that WLAN was unable to connect to eero7 router.
-
-The 51st Step
+The 52nd Step
 -------------
 
-This release offers a significantly improved implementation of the TCP/IP network stack. It supports TCP congestion control according to RFC 5681 with Fast Retransmit and Fast Recovery. Also the unnecessary copying of frames and data in the stack is largely prevented. This improves throughput very much, especially when a Raspberry Pi with 100 MBps Ethernet is connected to a Gigabit network.
+New features in this release:
 
-The socket API is nearly unchanged, but the new `MSG_MORE` flag can be specified, when calling `CSocket::Send()` on TCP sockets, which prevents the immediate delivery of received data on the receiver side, when more data follows. `CSocket::Bind()` can be called with port 0 to bind to an ephemeral port, which can be requested using `CSocket::GetOwnPort()`. `CSocket::SendTo()` without preceding `Bind()` or `Connect()` is allowed too, which automatically assigns an ephemeral port.
+* Full-speed USB Audio Class version 1 playback and recording gadget with *sample/45-usbaudiogadget* and *test/uac1-gadget-simplex* and *test/uac1-gadget-duplex*. See [doc/usb-audio-gadget.md](doc/usb-audio-gadget.md).
+* Support HDMI audio via HDMI1 connector on Raspberry Pi 4 and 5, enable with `sounddev=sndhdmi1` in *sample/34-sounddevices*. `CBCMFrameBuffer::GetDisplayPort()` returns the attached display port.
+* Support MXL-86110 PHY with the MACB/GEM driver of Raspberry Pi 5 hardware revision 1.7 (not tested).
+* Support Embedded MMC on Compute Module 5.
+* Class `CNTPDaemon` can optionally use a NTP server, which is provided via DHCP.
+* Support WLAN via Redbear IOT pHAT, enable with system option `USE_REDBEAR_IOT`.
+* Support RoboPeak USB display, enable with system option `USE_USB_ROBOPEAK`.
+* Support AR1100 touchscreen controller in USB Digitizer mode.
+* Support display mirroring and SPI speed setting in the XPT2046 touchscreen driver.
+* Support USB MIDI for Roland MC-101.
+* Support USB audio devices with `SoundFormatSigned24_32` hardware format. Before only `SoundFormatSigned24` was supported. The discovered hardware format is returned by the new method `CUSBSoundBaseDevice::GetHWFormat()`.
+* With the new static `CUSBDeviceFactory::SetUserFactory()` and `CUSBDevice::SetGetUserConfigurationHandler()` an application can add USB device drivers, without patching the Circle USB library code.
 
-Circle supports the extended C++ standard library support (LLVM libc++ port) in the [circle-stdlib](https://github.com/smuehlst/circle-stdlib) project in several ways (e.g. with the new `STDLIB_SUPPORT=4` level).
+The deprecated character display drivers in *addon/display/* have been removed. You must explicitly use the class `CTerminalDevice` now to use the terminal mode on dot-matrix displays.
 
-The recommended toolchain to build Circle applications is now based on GCC 15.2.Rel1. See the link in the Build section! Circle is built with `-std=c++17` by default now. There are options for selecting C++14 (previous default) and C++20 for the `configure` tool, beside the new `--kernel-max-size`, `--clang` and `--kasan` options. Enter `./configure --help` for more info!
+The LVGL submodule in *addon/lvgl/lvgl/* is supported in v9.6.0 now.
 
-The recommended firmware has been updated in *boot/*.
+The recommended firmware version, which is downloaded in *boot/*, has been updated.
 
-More new features:
+Important fixes:
 
-* A `CDevice` instance can have property strings for vendor, product, serial number and function (e.g. the USB interface) now. These strings are assigned for all USB- and for NVMe devices, and can be used to distinguish devices of the same class. `CDeviceNameService::ListDevices()` can show these properties.
-* The system option `USE_GPIO_MANAGER_FIQ` has been added. When an application needs multiple FIQ-triggered GPIO interrupt pins, the class `CGPIOPinFIQ` cannot be used. It is also not possible to use `CGPIOPinFIQ` together with the class `CGPIOManager` to handle more GPIO pins with IRQ. Now one can define this option to enable `CGPIOManager` and all GPIO pins, which use an interrupt, to use the FIQ to reduce GPIO interrupt latency. The GPIO interrupt handler will run at `FIQ_LEVEL` then.
-* `CGPIOClock::StartRate()` can use fractional dividers on Raspberry 1-4. Before only integer dividers were supported. Now automatically a fractional divider will be used with MASH 1, if necessary.
-* The class `CPipe` (an unidirectional inter-process communication channel using
-a FIFO) and the methods `CMutex::TryAcquire()` and `CSemaphore::DownWithTimeout()` have been added to the scheduler library. `CSemaphore` objects can have the initial count of zero now. *test/pipe* demonstrates `CPipe`.
-* Sound devices allow writing and reading samples in the `SoundFormatFloat32` now. Samples must be of the data type `float` in the range \[-1.0 .. 1.0\] in this case. *sample/34-sounddevices* and *test/sound-controller* can be configured to use this.
-* The class `CPWMSoundBaseDevice` supports the M/S PWM mode, which is also the default now. This should lead to a better audio quality and suppresses hum, when the PWM signal is delivered via the GPIO header.
-* The class `CEMMCDevice` in [addon/SDCard](addon/SDCard) supports external SDIO breakout boards at GPIO22-27 now as device "emmc2" and "SD2:" in FatFs. This does work with the EMMC host only (not with `USE_SDHOST`). On the Raspberry Pi 4 and CM4 the class can be instantiated twice with different device selector parameter specified to the constructor.
-* A `CSSD1309Display` graphics-mode driver for the SSD1309 128x64 OLED display controller (I2C and SPI) has been added to [addon/display](addon/display).
-* A `CMCP23017` driver for the MCP23017 16-bit I2C GPIO expander has been added to the [addon/gpio](addon/gpio).
-* The MPU-6050 driver in [addon/sensor](addon/sensor) has been extended and returns a scaled acceleration and gyroscope output now. The acceleration and gyroscope range and digital low-pass filter bandwidth can be configured. The sample adds a graphics mode.
-* The serial bootloader images are much smaller now and are able to load kernel images of up to about 8 MB.
+* Allow only one active split transaction on Raspberry Pi 1-3 and Zero, when there is a full-speed or single-TT hub involved.
+* The computing of the memory size for Raspberry Pis with 3 GB RAM and with over 4 GB RAM was wrong.
+* USB devices without a supported function are managed now. Before its device driver was unloaded, which triggered a new attach process in plug-and-play mode.
+* Prioritize USB HID Digitizer over Mouse usage. A device, which provides both usages is accessed as touchscreen now.
+* Send an USB `GET_REPORT` request to some touchscreen devices (e.g. KeDei 7", ILITEK TP 7" and 8"), which need it to work.
+* A mouse wheel has been detected in the USB mouse driver, even when there was no wheel, because of a missing member variable initialization. This might have triggered a failed assertion.
+* The access to sound samples of `SoundFormatSigned24` with 3 bytes size was causing problems.
+* Rounding the clock divider in the EMMC SD card driver could have exceeded the maximum clock frequency.
+* The SWD loader for the Raspberry Pi Pico in *addon/pico/* has been improved with a number of fixes.
+* The `.tbss` segment is directly placed after `.tdata`. This is required by the new [circle-v3d](https://github.com/mmoroca/circle-v3d) library.
 
-A number of fixes have been applied:
-
-* `CGPIOClock::Stop()` was operating on the wrong clock. This caused a stop of the UART clock, when GPIOClock2 was started.
-* `CMachineInfo::GetClockRate()` now favors the firmware function `GET_CLOCK_RATE_MEASURED` over `GET_CLOCK_RATE`, which reported a wrong Core clock rate, when `CCPUThrottle` was used. The reported value is rounded to the closest MHz value.
-* The *cmdline.txt* option `wm8960tune=` has been added as a workaround. Add the given value to the fractional (K) part of PLL1 input/output frequency ratio (treated as 24-digit binary number) of the WM8960 Codec to suppress clicks/pops (range -10000 to 10000, default 0).
-* There have been multiple issues with the handling of TCP FIN packets, which were leading to a delayed termination of connections.
-* There was a problem found in the scheduler using KASan, which was accessing a task object after deleting it.
+There are many more mostly AI-assisted fixes especially for the USB gadget library (but not only), which are listed in the comment of the [release tag](https://github.com/rsta2/circle/releases/tag/Step52).
 
 Features
 --------
@@ -155,6 +128,7 @@ Circle supports the following features:
 |                       | MIDI gadget driver                                  |                |
 |                       | Serial CDC gadget driver                            |                |
 |                       | Mass-storage device gadget driver                   |                |
+|                       | UAC1 audio gadget playback and recording driver     |                |
 |                       |                                                     |                |
 | File systems          | Internal FAT driver (limited function)              | x              |
 |                       | FatFs driver (full function, by ChaN)               | x              |
@@ -301,19 +275,6 @@ Directories
 
 Classes
 -------
-
-The following C++ classes were added to Circle:
-
-Scheduler library
-
-* CPipe: Unidirectional interprocess communication channel using a FIFO
-* CPipeFile: Read or Write endpoint of a CPipe channel
- 
-Net library
-
-* CNetBuffer: Generic frame/packet buffer for network protocol handling
-* CNetBufferQueue: FIFO queue for CNetBuffer objects
-* CReassemblyQueue: Reassembly queue for the TCP receiver
 
 The available Circle classes are listed in the file [doc/classes.txt](doc/classes.txt). If you have Doxygen installed on your computer you can build a [class documentation](doc/html/index.html) in doc/html/ using:
 
