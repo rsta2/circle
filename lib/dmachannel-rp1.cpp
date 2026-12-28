@@ -703,11 +703,14 @@ void CDMAChannelRP1::Cancel (void)
 		{
 			LOGWARN ("Channel failed to stop (%u)", m_nChannel);
 
-			break;
+			return;
 		}
 
 		CTimer::SimpleusDelay (1000);
 	}
+
+	// Do not deliver a pending completion to the next transfer on this channel.
+	write32 (ARM_DMA_RP1_CHAN (m_nChannel) + CH_INTCLEAR, DWAXIDMAC_IRQ_ALL);
 }
 
 void CDMAChannelRP1::ChannelInterruptHandler (boolean bStatus)
