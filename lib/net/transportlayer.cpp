@@ -62,6 +62,26 @@ void CTransportLayer::Process (void)
 	while ((pNetBuffer = m_pNetworkLayer->Receive (&Sender, &Receiver, &nProtocol)) != 0)
 	{
 		unsigned i;
+		// A connection that is open or being opened comes before one that listens
+		// on the same port: a SYN that comes again would open a second connection
+		// there, and the ACK of the one would reset the other.
+		for (i = 0; nProtocol == IPPROTO_TCP && i < m_pConnection.GetCount (); i++)
+		{
+			if (   m_pConnection[i] != 0
+			    && ((CNetConnection *) m_pConnection[i])->IsConnected ()
+			    && ((CNetConnection *) m_pConnection[i])->PacketReceived (
+				pNetBuffer, Sender, Receiver, nProtocol) != 0)
+			{
+				pNetBuffer = 0;
+				break;
+			}
+		}
+
+		if (pNetBuffer == 0)
+		{
+			continue;
+		}
+
 		for (i = 0; i < m_pConnection.GetCount (); i++)
 		{
 			if (m_pConnection[i] == 0)

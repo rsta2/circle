@@ -1077,6 +1077,20 @@ int CTCPConnection::PacketReceived (CNetBuffer	*pPacket,
 			}
 		}
 
+		// The SYN again, because our answer to it was late or got lost: answer
+		// again. RFC 1122 section 4.2.2.20 (e) (below) is about a new SYN. Going
+		// back to LISTEN here would reset the connection with the next segment,
+		// if the first answer was on its way.
+		if (   m_State == TCPStateSynReceived
+		    && !m_bActiveOpen
+		    && (nFlags & (TCP_FLAG_SYN | TCP_FLAG_ACK | TCP_FLAG_RESET)) == TCP_FLAG_SYN
+		    && nSEG_SEQ == m_nIRS)
+		{
+			StopTimer (TCPTimerRetransmission);	// started again with the answer
+			m_bSendSYN = TRUE;
+			break;
+		}
+
 		if (   !bAcceptable
 		    && m_State != TCPStateSynReceived)
 		{
